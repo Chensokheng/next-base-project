@@ -8,8 +8,12 @@ export function makeQueryClient() {
   return new QueryClient({
     defaultOptions: {
       queries: {
-        // Data is considered fresh for 1 minute; tune per-query as needed.
-        staleTime: 60 * 1000,
+        // Serve from cache, don't auto-refetch. Data is fetched once and stays
+        // "fresh" forever, so no background refetches on mount/focus/reconnect.
+        // It only refetches when explicitly invalidated (e.g. a mutation's
+        // invalidateQueries). Override staleTime per-query if some data needs
+        // to refresh on its own.
+        staleTime: Infinity,
         retry: 1,
         refetchOnWindowFocus: false,
       },

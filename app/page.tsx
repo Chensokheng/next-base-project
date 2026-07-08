@@ -1,13 +1,26 @@
 "use client";
 
-import { useState } from "react";
-import { useCreateTodo } from "@/hooks/todo/use-create-todo";
-import { useGetTodos } from "@/hooks/todo/use-get-todos";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
+import { useCreateTodo } from "@/hooks/todo/mutations/use-create-todo";
+import { useGetTodos } from "@/hooks/todo/queries/use-get-todos";
+import {
+  type CreateTodoInput,
+  createTodoSchema,
+} from "@/service/todo/model/schema";
 
 export default function Home() {
-  const [title, setTitle] = useState("");
   const { data: todos, isPending, isError } = useGetTodos();
   const createTodo = useCreateTodo();
+
+  const form = useForm<CreateTodoInput>({
+    resolver: zodResolver(createTodoSchema),
+    defaultValues: { title: "" },
+  });
+
+  const onSubmit = form.handleSubmit((values) => {
+    createTodo.mutate(values, { onSuccess: () => form.reset() });
+  });
 
   return (
     <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
@@ -16,30 +29,26 @@ export default function Home() {
           Todos
         </h1>
 
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!title.trim()) return;
-            createTodo.mutate(
-              { title: title.trim() },
-              { onSuccess: () => setTitle("") },
-            );
-          }}
-        >
-          <input
-            className="flex-1 rounded-md border border-black/[.12] px-3 py-2 dark:border-white/[.16] dark:bg-zinc-900"
-            placeholder="What needs doing?"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <button
-            type="submit"
-            disabled={createTodo.isPending}
-            className="rounded-md bg-foreground px-4 py-2 text-background disabled:opacity-50"
-          >
-            {createTodo.isPending ? "Adding…" : "Add"}
-          </button>
+        <form className="flex flex-col gap-2" onSubmit={onSubmit}>
+          <div className="flex gap-2">
+            <input
+              className="flex-1 rounded-md border border-black/[.12] px-3 py-2 dark:border-white/[.16] dark:bg-zinc-900"
+              placeholder="What needs doing?"
+              {...form.register("title")}
+            />
+            <button
+              type="submit"
+              disabled={createTodo.isPending}
+              className="rounded-md bg-foreground px-4 py-2 text-background disabled:opacity-50"
+            >
+              {createTodo.isPending ? "Adding…" : "Add"}
+            </button>
+          </div>
+          {form.formState.errors.title && (
+            <p className="text-sm text-red-500">
+              {form.formState.errors.title.message}
+            </p>
+          )}
         </form>
 
         {isPending && <p className="text-zinc-500">Loading todos…</p>}

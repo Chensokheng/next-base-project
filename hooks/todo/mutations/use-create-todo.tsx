@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createTodo } from "@/service/todo/create-todo";
-import { todoKeys } from "@/service/todo/keys";
+import { todoKeys } from "@/service/todo/model/keys";
+import { createTodo } from "@/service/todo/mutations/create-todo";
 
 /**
  * Mutation hook consumed by the UI. The mutationFn lives in the service layer

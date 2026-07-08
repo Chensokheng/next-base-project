@@ -1,3 +1,13 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# The `shadcn` CLI pulls in zod 3, which pnpm privately hoists. Without this,
+# @hookform/resolvers resolves zod 3's `zod/v4/core` (version minor 0) instead
+# of the app's zod 4.4 (minor 4), breaking zodResolver's types. Declaring zod 4
+# as a dep of the resolver links it locally so it resolves the right zod, while
+# shadcn keeps its own zod 3.
+packageExtensions:
+  "@hookform/resolvers":
+    dependencies:
+      zod: ^4.4.3
