@@ -11,6 +11,9 @@ export function useCreateTodo() {
 
   return useMutation({
     mutationFn: createTodo,
+    // Shown by the global error handler if the mutation fails. Omit to fall
+    // back to the normalized error message.
+    meta: { errorMessage: "Couldn't create the todo. Please try again." },
     onSuccess: () => {
       // Refetch the todo list so the new item shows up.
       queryClient.invalidateQueries({ queryKey: todoKeys.lists() });

@@ -8,9 +8,10 @@ Guidance for working in this repository.
 - TypeScript, Tailwind CSS v4, Base UI / shadcn components
 - Biome for lint + format (`pnpm lint`, `pnpm format`)
 - **Package manager: pnpm** (not npm/yarn)
-- Data fetching: **TanStack Query v5** (`@tanstack/react-query`).
-  Default `staleTime: Infinity` — queries serve from cache and only refetch when
-  explicitly invalidated (e.g. by a mutation). Override per-query when needed.
+- Data fetching: **TanStack Query v5** (`@tanstack/react-query`). Query defaults
+  live in `config/index.ts` (`config.query`), not hardcoded in the client.
+  Default `staleTime` is 1 min (cache-first but self-healing); set it to
+  `Infinity` for never-refetch, or override per-query in the hook.
 - Path alias: `@/*` → repo root
 
 ## TanStack Query pattern
@@ -85,6 +86,52 @@ Suspense edge case — it's the TanStack App Router recommendation.
 2. `hooks/<domain>/`: add one `use-*.tsx` hook per operation under `queries/` or
    `mutations/`, wrapping the service fn.
 3. Call the hooks from components. Never call `service/` from the UI.
+
+## Error handling
+
+Query and mutation errors are handled **globally**, not per-hook, so nothing
+fails silently.
+
+- `makeQueryClient()` wires `QueryCache`/`MutationCache` `onError`, which shows a
+  **sonner** toast for any failed query or mutation.
+- The message is `meta.errorMessage` if the call sets one, else the normalized
+  message from `lib/errors.ts` (`getErrorMessage`).
+- To customize a message, add `meta: { errorMessage: "…" }` to the
+  `useQuery`/`useMutation` options (typed via module augmentation in
+  `lib/query-client.ts`). See `hooks/todo/mutations/use-create-todo.tsx`.
+- Extend `getErrorMessage` as new error shapes appear (fetch `Response`,
+  Supabase `PostgrestError`, etc.).
+- `<Toaster/>` is mounted once in `components/providers.tsx`.
+- A call can still add its own `onError` on top of the global one for bespoke
+  handling (e.g. field-level form errors).
+
+### The throw boundary (important)
+
+TanStack's global `onError` only fires when the `queryFn`/`mutationFn` **throws**.
+But we must NOT throw across the server→client boundary (Next redacts messages;
+risk of leaking sensitive detail), and Supabase doesn't throw at all — it returns
+`{ data, error }`. So the rule:
+
+> **Backends RETURN, the service function THROWS.** Server Actions (and any
+> backend that returns) hand back a `Result<T>` with a *safe* message. The
+> client-side service function (`service/<domain>/…`) unwraps it and throws an
+> `AppError`. The throw always happens client-side with an already-safe message,
+> so the global funnel works and nothing leaks.
+
+```ts
+// Supabase: unwrap { data, error } → throw
+const { data, error } = await supabase.from("todos").select();
+if (error) throw new AppError(error.message);
+return data;
+
+// Server Action: action returns Result<T> (safe message, never throws across
+// the wire); the service fn re-throws on the client.
+const res = await createTodoAction(input);
+if (res.error) throw new AppError(res.error);
+return res.data;
+```
+
+`AppError` and `Result<T>` live in `lib/errors.ts`.
 
 ## Forms
 

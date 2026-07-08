@@ -1,21 +1,47 @@
-import { QueryClient } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { config } from "@/config";
+import { getErrorMessage } from "@/lib/errors";
+
+/**
+ * Opt into typed `meta` so any query/mutation can set a custom error message:
+ *   useMutation({ mutationFn, meta: { errorMessage: "Couldn't create todo" } })
+ * The global handlers below read `meta.errorMessage` first, then fall back to
+ * the normalized error.
+ */
+declare module "@tanstack/react-query" {
+  interface Register {
+    queryMeta: { errorMessage?: string };
+    mutationMeta: { errorMessage?: string };
+  }
+}
 
 /**
  * Factory so the server and each browser session get their own QueryClient.
  * Never share a single client across requests on the server.
+ *
+ * Defaults come from `config.query` — tune caching behaviour there, not here.
+ * Query/mutation errors are funneled through one place so nothing fails
+ * silently; individual calls can still add their own `onError` on top.
  */
 export function makeQueryClient() {
   return new QueryClient({
+    queryCache: new QueryCache({
+      onError: (error, query) => {
+        toast.error(query.meta?.errorMessage ?? getErrorMessage(error));
+      },
+    }),
+    mutationCache: new MutationCache({
+      onError: (error, _vars, _ctx, mutation) => {
+        toast.error(mutation.meta?.errorMessage ?? getErrorMessage(error));
+      },
+    }),
     defaultOptions: {
       queries: {
-        // Serve from cache, don't auto-refetch. Data is fetched once and stays
-        // "fresh" forever, so no background refetches on mount/focus/reconnect.
-        // It only refetches when explicitly invalidated (e.g. a mutation's
-        // invalidateQueries). Override staleTime per-query if some data needs
-        // to refresh on its own.
-        staleTime: Infinity,
-        retry: 1,
-        refetchOnWindowFocus: false,
+        staleTime: config.query.staleTime,
+        gcTime: config.query.gcTime,
+        retry: config.query.retry,
+        refetchOnWindowFocus: config.query.refetchOnWindowFocus,
       },
     },
   });
