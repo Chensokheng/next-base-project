@@ -1,5 +1,5 @@
-import { delay, mockDb } from "./mock-db";
-import type { Todo } from "./types";
+import { delay, mockDb } from "../mock-db";
+import type { Todo } from "../model/types";
 
 /**
  * queryFn: fetches the list of todos. Replace the mock body with a real

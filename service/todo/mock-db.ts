@@ -1,4 +1,4 @@
-import type { Todo } from "./types";
+import type { Todo } from "./model/types";
 
 /**
  * In-memory mock store standing in for a real backend. Swap the functions in
